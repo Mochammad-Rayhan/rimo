@@ -137,4 +137,51 @@ class LocalStorageService {
     }
     return _memoryLastSkillMatch;
   }
+
+  static const String _courseRatingsKey = 'rimo_course_ratings';
+  static final Map<String, int> _memoryCourseRatings = {};
+
+  /// Menyimpan rating (1-5) untuk kursus tertentu
+  static Future<bool> saveCourseRating(String courseId, int rating) async {
+    final clamped = rating.clamp(1, 5);
+    _memoryCourseRatings[courseId] = clamped;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ratings = await getAllCourseRatings();
+      ratings[courseId] = clamped;
+      return await prefs.setString(_courseRatingsKey, json.encode(ratings));
+    } catch (e) {
+      return true;
+    }
+  }
+
+  /// Mengambil semua rating kursus yang tersimpan (courseId -> rating 1-5)
+  static Future<Map<String, int>> getAllCourseRatings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawJson = prefs.getString(_courseRatingsKey);
+      if (rawJson != null && rawJson.isNotEmpty) {
+        final decoded = json.decode(rawJson) as Map<String, dynamic>;
+        final map = decoded.map(
+          (key, value) => MapEntry(key, (value as num).toInt()),
+        );
+        _memoryCourseRatings
+          ..clear()
+          ..addAll(map);
+        return map;
+      }
+    } catch (e) {
+      // Fallback to memory
+    }
+    return Map<String, int>.from(_memoryCourseRatings);
+  }
+
+  /// Mengambil rating untuk satu kursus tertentu (null jika belum dirating)
+  static Future<int?> getCourseRating(String courseId) async {
+    if (_memoryCourseRatings.containsKey(courseId)) {
+      return _memoryCourseRatings[courseId];
+    }
+    final all = await getAllCourseRatings();
+    return all[courseId];
+  }
 }

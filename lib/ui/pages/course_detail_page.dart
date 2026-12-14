@@ -18,6 +18,7 @@ class CourseDetailPage extends StatefulWidget {
 class _CourseDetailPageState extends State<CourseDetailPage> {
   bool _isBookmarked = true;
   bool _isEnrolled = false;
+  int? _userRating;
 
   @override
   void initState() {
@@ -29,9 +30,13 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
     final enrolled = await LocalStorageService.isCourseEnrolled(
       widget.course.id,
     );
+    final userRating = await LocalStorageService.getCourseRating(
+      widget.course.id,
+    );
     if (mounted) {
       setState(() {
         _isEnrolled = enrolled;
+        _userRating = userRating;
       });
     }
   }
@@ -761,7 +766,9 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'RATING',
+                                _userRating != null
+                                    ? 'RATING (ANDA: $_userRating)'
+                                    : 'RATING',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,

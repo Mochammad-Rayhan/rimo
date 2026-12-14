@@ -22,6 +22,7 @@ class MyClassPage extends StatefulWidget {
 class _MyClassPageState extends State<MyClassPage> {
   bool _isLoading = true;
   List<CourseModel> _enrolledCourses = [];
+  Map<String, int> _courseRatings = {};
   String _searchQuery = '';
 
   @override
@@ -34,6 +35,7 @@ class _MyClassPageState extends State<MyClassPage> {
   Future<void> _loadEnrolledCourses() async {
     setState(() => _isLoading = true);
     final enrolledIds = await LocalStorageService.getEnrolledCourseIds();
+    final ratings = await LocalStorageService.getAllCourseRatings();
     final allCourses = CourseModel.dummyCourses;
 
     // Filter kursus berdasarkan ID yang tersimpan di local storage
@@ -42,9 +44,30 @@ class _MyClassPageState extends State<MyClassPage> {
     if (mounted) {
       setState(() {
         _enrolledCourses = enrolled;
+        _courseRatings = ratings;
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _rateCourse(CourseModel course, int rating) async {
+    await LocalStorageService.saveCourseRating(course.id, rating);
+    if (!mounted) return;
+    setState(() {
+      _courseRatings[course.id] = rating;
+    });
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Rating $rating/5 untuk "${course.title}" tersimpan',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+        ),
+        backgroundColor: AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   List<CourseModel> get _filteredCourses {
@@ -454,7 +477,9 @@ class _MyClassPageState extends State<MyClassPage> {
                     ],
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  _buildRatingRow(course),
+                  const SizedBox(height: 12),
                   const Divider(height: 1, color: Color(0xFFF1F5F9)),
                   const SizedBox(height: 12),
 
@@ -526,6 +551,52 @@ class _MyClassPageState extends State<MyClassPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Baris input rating bintang 1-5 untuk materi yang sudah dimiliki
+  Widget _buildRatingRow(CourseModel course) {
+    final currentRating = _courseRatings[course.id] ?? 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            currentRating > 0 ? 'Rating Anda: $currentRating/5' : 'Beri Rating',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: currentRating > 0 ? AppColors.textDark : AppColors.textMuted,
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(5, (index) {
+              final starValue = index + 1;
+              final isSelected = starValue <= currentRating;
+              return GestureDetector(
+                onTap: () => _rateCourse(course, starValue),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Icon(
+                    isSelected ? Icons.star_rounded : Icons.star_outline_rounded,
+                    size: 22,
+                    color: isSelected
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFFCBD5E1),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
       ),
     );
   }
